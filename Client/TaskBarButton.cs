@@ -4,7 +4,6 @@ using EFT.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.EventSystems;
 
 namespace HideoutRadio;
 
@@ -53,7 +52,8 @@ internal sealed class TaskBarButton
         if (toggle == null) { UnityEngine.Object.Destroy(clone); return null; }
         toggle.group = null;
         toggle.onValueChanged = new Toggle.ToggleEvent();
-        toggle.gameObject.AddComponent<RadioClickHandler>().Open = open;
+        // only a click gets here: Sync sets the state silently
+        toggle.onValueChanged.AddListener(new Action<bool>(_ => open()));
         toggle.ToggleSilent(false);
         var notification = clone.transform.Find("NewInformation");
         if (notification != null) notification.gameObject.SetActive(false);
@@ -89,17 +89,4 @@ internal sealed class TaskBarButton
         }
         return new TaskBarButton(clone, toggle, label);
     }
-}
-
-
-internal sealed class RadioClickHandler : MonoBehaviour, IPointerClickHandler, ISubmitHandler
-{
-    internal Action? Open;
-
-    public void OnPointerClick(PointerEventData eventData)
-    {
-        if (eventData.button == PointerEventData.InputButton.Left) Open?.Invoke();
-    }
-
-    public void OnSubmit(BaseEventData eventData) => Open?.Invoke();
 }

@@ -1,15 +1,17 @@
-using HideoutRadio;using Mono.Cecil;using Newtonsoft.Json;using Newtonsoft.Json.Linq;
+using HideoutRadio;using Mono.Cecil;using System.Text.Json;using System.Text.Json.Nodes;
+var json=new JsonSerializerOptions{IncludeFields=true};
+string Overlay()=>Environment.GetEnvironmentVariable("WEB_OVERLAY")??@"C:\SPT50\BepInEx\plugins\Anvil-WebOverlay\Anvil-WebOverlay.dll";
 if(args.Contains("--bridge"))
 {
     var root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../"));
-    var data=JObject.Parse(Console.In.ReadToEnd());string? request=(string?)data["request"];
+    var data=JsonNode.Parse(Console.In.ReadToEnd())!;string? request=(string?)data["request"];
     try
     {
         var backend=new YouTubeAudio(Environment.GetEnvironmentVariable("TUSHONKA_TEST_CACHE") ?? Path.Combine(root,"Player","YouTubeCache"));
                 if ((string?)data["type"] == "youtube-list")
         {
             var list = await backend.List((string?)data["url"] ?? "", CancellationToken.None, (bool?)data["fetchTitle"] == true);
-            Console.WriteLine(JsonConvert.SerializeObject(new { type = "youtube-list", request, tracks = list.Tracks, title = list.Title }));
+            Console.WriteLine(JsonSerializer.Serialize(new { type = "youtube-list", request, tracks = list.Tracks, title = list.Title }, json));
             return;
         }
         object result=(string?)data["type"] switch {
@@ -17,9 +19,9 @@ if(args.Contains("--bridge"))
             "ready" or "refresh" => new {type="library",tracks=TrackCatalog.Read(Path.Combine(root,"Player","Music"),Path.Combine(root,"Player","Artwork"))},
             _ => new {type="ack"}
         };
-        Console.WriteLine(JsonConvert.SerializeObject(result));
+        Console.WriteLine(JsonSerializer.Serialize(result, json));
     }
-    catch(Exception ex){Console.WriteLine(JsonConvert.SerializeObject(new {type="youtube-error",request,error=ex.Message}));}
+    catch(Exception ex){Console.WriteLine(JsonSerializer.Serialize(new {type="youtube-error",request,error=ex.Message}, json));}
     return;
 }
 
@@ -33,11 +35,11 @@ Check(PlaybackGate.Context(true,true,"Inventory","MainMenu")=="blocked","raid wo
 Check(PlaybackGate.Context(false,false,"MainMenu","")=="blocked","disabled plugin pauses playback");
 Check(PlaybackGate.Context(true,false,"Login","")=="blocked","login does not play");
 Check(PlaybackGate.Context(true,false,"NewUnknownScreen","MainMenu")=="blocked","unknown screen defaults to paused");
-using var game=AssemblyDefinition.ReadAssembly(@"C:\SPT\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll");
+var libs=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".nuget","packages","escapefromtushonka.gamelibs");
+using var game=AssemblyDefinition.ReadAssembly(Directory.GetFiles(libs,"Assembly-CSharp.dll",SearchOption.AllDirectories).Order().Last());
 var sounds=game.MainModule.GetType("EFT.UI.GUISounds");
-Check(sounds.Fields.Any(f=>f.Name=="audioSource_3"&&f.FieldType.FullName=="UnityEngine.AudioSource"),"stock music source hook matches installed game");
-Check(sounds.Methods.Count(m=>m.Name=="PlayMenuBackgroundMusic")==1,"stock playback method exists unambiguously");
-using var overlay=AssemblyDefinition.ReadAssembly(@"C:\SPT\BepInEx\plugins\Anvil-WebOverlay\Anvil-WebOverlay.dll");
+Check(sounds.Properties.Any(p=>p.Name=="_backgroundMusicAudioSource"&&p.PropertyType.FullName=="UnityEngine.AudioSource"),"stock music source matches the game");
+using var overlay=AssemblyDefinition.ReadAssembly(Overlay());
 var api=overlay.MainModule.GetType("WebOverlay.IWebOverlay");Check(new[]{"Post","Show","Hide","Navigate","Dispose"}.Take(4).All(n=>api.Methods.Any(m=>m.Name==n)),"overlay playback/visibility API present");
 Check(overlay.MainModule.GetType("WebOverlay.VirtualHost").Properties.Any(p=>p.Name=="Access"),"virtual host access control present");
 Console.WriteLine($"{count} checks passed");
@@ -50,12 +52,9 @@ using(var w=new BinaryWriter(File.Create(wav))){w.Write(System.Text.Encoding.ASC
 using(var tag=TagLib.File.Create(wav)){tag.Tag.Title="Metadata title";tag.Tag.Performers=new[]{"Metadata artist"};tag.Tag.Album="Metadata album";tag.Save();}
 var trackMetadata=TrackCatalog.ReadOne(wav,art);Check(trackMetadata.name=="Metadata title"&&trackMetadata.artist=="Metadata artist"&&trackMetadata.album=="Metadata album","local title/artist/album tags are read");
 var png=Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9xkAAAAASUVORK5CYII=");File.WriteAllBytes(Path.ChangeExtension(wav,".png"),png);trackMetadata=TrackCatalog.ReadOne(wav,art);Check(trackMetadata.cover.StartsWith("Artwork/")&&File.Exists(Path.Combine(art,Path.GetFileName(trackMetadata.cover))),"sidecar cover is cached with a safe URL");
-var taskbar=game.MainModule.GetType("EFT.UI.MenuTaskBar");Check(taskbar.Methods.Any(m=>m.Name=="Awake")&&taskbar.Fields.Any(f=>f.Name=="_toggleButtons"),"native bottom-menu injection members match installed game");
+var taskbar=game.MainModule.GetType("EFT.UI.MenuTaskBar");Check(taskbar.Methods.Any(m=>m.Name=="Awake")&&taskbar.Properties.Any(p=>p.Name=="_toggleButtons"),"native bottom-menu injection members match installed game");
 Console.WriteLine($"Total: {count} checks passed");
 
 using(var tag=TagLib.File.Create(wav)){tag.GetTag(TagLib.TagTypes.Id3v2,true).Pictures=new TagLib.IPicture[]{new TagLib.Picture(new TagLib.ByteVector(png)){Type=TagLib.PictureType.FrontCover}};tag.Save();}
 File.Delete(Path.ChangeExtension(wav,".png"));var embedded=TrackCatalog.ReadOne(wav,art);Check(embedded.cover.StartsWith("Artwork/"),"embedded album artwork is extracted without a sidecar");
 Console.WriteLine($"Final: {count} checks passed");
-
-
-

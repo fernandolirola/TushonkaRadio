@@ -53,7 +53,7 @@ internal sealed class OverlayDrag
             int heightDelta = Clamp(dy, minDelta, maxDelta);
             int height = _window.Bottom - _window.Top + heightDelta;
             overlay.SetBounds(null, null, Clamp(width + dx, minimum, maximum), height);
-            overlay.Post(Newtonsoft.Json.JsonConvert.SerializeObject(new
+            overlay.Post(System.Text.Json.JsonSerializer.Serialize(new
             {
                 type = "bar-height",
                 height = _barHeight + heightDelta / _scale
@@ -92,5 +92,3 @@ internal sealed class OverlayDrag
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
     [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 }
-
-

@@ -12,20 +12,68 @@ using EFT;
 using EFT.UI;
 using EFT.UI.Screens;
 using HarmonyLib;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
+using SPTushonka.Reflection.Patching;
+using KeyboardShortcut = BepInEx.Unity.IL2CPP.Configuration.KeyboardShortcut;
 using UnityEngine;
 using WebOverlay;
 
 namespace HideoutRadio;
 
 [BepInPlugin(Id, "Tushonka Radio", "1.0.16")]
-[BepInDependency("com.anvil.weboverlay", "1.11.0")]
-public sealed class Plugin : BaseUnityPlugin
+[BepInDependency("com.sptushonka.core")]
+[BepInDependency("com.anvil.weboverlay", "1.16.0")]
+public sealed class Plugin : BasePlugin
 {
     public const string Id = "com.zezinho.hideoutradio";
-    private static Plugin? _instance;
-    private static readonly AccessTools.FieldRef<GUISounds, AudioSource> MenuMusic = AccessTools.FieldRefAccess<GUISounds, AudioSource>("audioSource_3");
+    internal static Radio? Radio;
+
+    public override void Load()
+    {
+        Radio = new Radio(Config, Log);
+        AddComponent<Ticker>();
+        try { new TaskBarPatch().Enable(); }
+        catch (Exception ex) { Log.LogWarning("Radio menu button not available: " + ex.Message); }
+        Log.LogInfo("Tushonka Radio 1.0.16 ready. Open with F8 or the native RADIO menu button.");
+    }
+
+    public override bool Unload()
+    {
+        Radio?.Close();
+        Radio = null;
+        return true;
+    }
+}
+
+/// <summary>Unity calls this one every frame; the radio itself is an ordinary class.</summary>
+public class Ticker : MonoBehaviour
+{
+    public Ticker(IntPtr pointer) : base(pointer)
+    {
+    }
+
+    private void Update() => Plugin.Radio?.Update();
+
+    private void OnApplicationQuit() => Plugin.Radio?.Close();
+}
+
+public class TaskBarPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(MenuTaskBar), nameof(MenuTaskBar.Awake));
+
+    [PatchPostfix, HarmonyPriority(Priority.Last)]
+    public static void Postfix(MenuTaskBar __instance) => Plugin.Radio?.AddButton(__instance);
+}
+
+internal sealed class Radio
+{
+    private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
+    private readonly ConfigFile Config;
+    private readonly ManualLogSource Logger;
     private ConfigEntry<bool> _enabled = null!, _portuguese = null!, _resume = null!, _muteStock = null!, _button = null!;
     private ConfigEntry<KeyboardShortcut> _key = null!;
     private readonly List<TaskBarButton> _buttons = new();
@@ -42,7 +90,6 @@ public sealed class Plugin : BaseUnityPlugin
     private string _cacheStatus = "";
     private IWebOverlay? _overlay;
     private readonly OverlayDrag _drag = new();
-    private Harmony? _harmony;
     private AudioSource? _music;
     private bool _ownsMute, _oldMute, _wantedVisible;
     private float _heartbeat = -100, _nextState;
@@ -50,11 +97,12 @@ public sealed class Plugin : BaseUnityPlugin
     private int _epoch;
     private string _mode = "blocked";
     private string _error = "";
-    private string Root => Path.GetDirectoryName(Info.Location)!;
+    private string Root => Path.GetDirectoryName(typeof(Plugin).Assembly.Location)!;
 
-    private void Awake()
+    public Radio(ConfigFile config, ManualLogSource logger)
     {
-        _instance = this;
+        Config = config;
+        Logger = logger;
         _cacheLimit = Config.Bind("YouTube", "Cache limit (MB)", 100,
             new ConfigDescription("Maximum space for cached YouTube audio, including preloaded tracks.",
                 new AcceptableValueRange<int>(16, 2048)));
@@ -74,14 +122,11 @@ public sealed class Plugin : BaseUnityPlugin
         catch (IOException ex) { Logger.LogWarning("Could not trim the YouTube cache: " + ex.Message); }
         catch (UnauthorizedAccessException ex) { Logger.LogWarning("Could not trim the YouTube cache: " + ex.Message); }
         Config.SettingChanged += SettingsChanged;
-        _harmony = new Harmony(Id);
-        _harmony.PatchAll(typeof(Plugin).Assembly);
-        Logger.LogInfo("Tushonka Radio 1.0.16 ready. Open with F8 or the native RADIO menu button.");
     }
 
-    private void SettingsChanged(object sender, SettingChangedEventArgs args) { _nextState = 0; Push(); }
+    private void SettingsChanged(object? sender, SettingChangedEventArgs args) { _nextState = 0; Push(); }
 
-    private void Update()
+    public void Update()
     {
         while (_pending.TryDequeue(out var action)) action();
         _drag.Update(_overlay);
@@ -93,6 +138,7 @@ public sealed class Plugin : BaseUnityPlugin
         if (Time.unscaledTime >= _nextState)
         {
             _nextState = Time.unscaledTime + .2f;
+            TrackMusic();
             var current = EftScreenManager._instance?.CurrentBaseScreenController;
             bool raid = Singleton<GameWorld>.Instantiated && Singleton<GameWorld>.Instance is not HideoutGameWorld;
             string next = PlaybackGate.Context(_enabled.Value, raid, current?.ScreenType.ToString() ?? "", current?.RootScreen?.ScreenType.ToString() ?? "");
@@ -129,7 +175,7 @@ public sealed class Plugin : BaseUnityPlugin
         var overlay = WebOverlays.Create("Tushonka Radio", new OverlayOptions {
             Width = 440, Height = Math.Min(680, Math.Max(360, Screen.height - 100)), Frame = false,
             FreeCursorWhileShown = true, ClickThroughWhenUnfocused = true,
-            DispatchOnMainThread = true, RememberBounds = true, PersistenceKey = Id,
+            DispatchOnMainThread = true, RememberBounds = true, PersistenceKey = Plugin.Id,
             VirtualHosts = new[] { new VirtualHost("hideoutradio.assets", player) { Access = HostAccess.Deny } }
         });
         if (overlay == null) { Logger.LogError("Tushonka Radio: WebView2 is unavailable."); return; }
@@ -164,14 +210,14 @@ public sealed class Plugin : BaseUnityPlugin
         Send(new { type = "runtime", mode = _mode, epoch = _epoch, visible = _overlay.IsVisible, resume = _resume.Value, preloadNext = _preloadNext.Value, language = _portuguese.Value ? "pt" : "en" });
     }
 
-    private void Send(object value) => _overlay?.Post(JsonConvert.SerializeObject(value));
+    private void Send(object value) => _overlay?.Post(JsonSerializer.Serialize(value, Json));
 
     private void Receive(string message)
     {
         if (message == null || message.Length > 8192) return;
         try
         {
-            var data = JObject.Parse(message);
+            var data = JsonNode.Parse(message)!.AsObject();
             switch ((string?)data["type"])
             {
                 case "ready": Push(); PushLibrary(); break;
@@ -252,7 +298,7 @@ public sealed class Plugin : BaseUnityPlugin
         }
     }
 
-    private async void LoadYouTubeList(JObject data)
+    private async void LoadYouTubeList(JsonObject data)
     {
         _listJob?.Cancel(); _listJob?.Dispose();
         var job = _listJob = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
@@ -266,7 +312,7 @@ public sealed class Plugin : BaseUnityPlugin
         catch (Exception ex) { if (!job.IsCancellationRequested) _pending.Enqueue(() => Send(new { type = "youtube-error", request, error = ex.Message })); }
     }
 
-    private async void LoadYouTubeTrack(JObject data)
+    private async void LoadYouTubeTrack(JsonObject data)
     {
         _audioJob?.Cancel(); _audioJob?.Dispose();
         var job = _audioJob = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
@@ -305,69 +351,38 @@ public sealed class Plugin : BaseUnityPlugin
         else if (_ownsMute) { _music.mute = _oldMute; _ownsMute = false; }
     }
 
-    private void TrackMusic(GUISounds sounds)
+    private void TrackMusic()
     {
-        var source = MenuMusic(sounds);
+        var source = Singleton<GUISounds>.Instantiated ? Singleton<GUISounds>.Instance._backgroundMusicAudioSource : null;
         if (source == _music) return;
         SetStockMute(false);
         _music = source;
     }
 
-    private void OnDestroy()
+    public void AddButton(MenuTaskBar taskBar)
+    {
+        try
+        {
+            var button = TaskBarButton.Create(taskBar, OpenFromTaskBar);
+            if (button != null) _buttons.Add(button);
+        }
+        catch (Exception ex) { Logger.LogWarning("Radio menu button was not added: " + ex.Message); }
+    }
+
+    public void Close()
     {
         Config.SettingChanged -= SettingsChanged;
         _shutdown.Cancel();
         foreach (var button in _buttons) button.Destroy();
+        _buttons.Clear();
         _overlay?.Dispose();
+        _overlay = null;
         SetStockMute(false);
-        _harmony?.UnpatchSelf();
-        _instance = null;
-    }
-
-    [HarmonyPatch(typeof(GUISounds), nameof(GUISounds.PlayMenuBackgroundMusic))]
-    private static class MusicPatch
-    {
-        private static void Postfix(GUISounds __instance) => _instance?.TrackMusic(__instance);
-    }
-
-    [HarmonyPatch(typeof(MenuTaskBar), nameof(MenuTaskBar.Awake))]
-    private static class TaskBarPatch
-    {
-        [HarmonyPriority(Priority.Last)]
-        private static void Postfix(MenuTaskBar __instance)
-        {
-            if (_instance == null) return;
-            try
-            {
-                var button = TaskBarButton.Create(__instance, _instance.OpenFromTaskBar);
-                if (button != null) _instance._buttons.Add(button);
-            }
-            catch (Exception ex) { _instance.Logger.LogWarning("Radio menu button was not added: " + ex.Message); }
-        }
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
+// Read by name through reflection by the BepInEx configuration manager
 internal sealed class ConfigurationManagerAttributes
 {
     public Action<ConfigEntryBase>? CustomDrawer;
 }
-
-
-
-
-
-
-
-
-

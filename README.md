@@ -17,9 +17,9 @@ The compact view shows cover art, song title, artist, previous/play/next, shuffl
 
 ## Install
 
-Requires SPT 4.1.6, BepInEx 5, Windows with WebView2, and windowed or borderless mode.
+Requires SPT 5.0, Windows with WebView2, and windowed or borderless mode.
 
-1. Install [Anvil WebOverlay 1.11.0 or newer](https://github.com/maschine34675/WebOverlay/releases) if it is not already installed.
+1. Install [Anvil WebOverlay 1.16.0 or newer](https://github.com/maschine34675/WebOverlay/releases) if it is not already installed.
 2. Close the game and extract `TushonkaRadio-1.0.16.zip` into its folder.
 3. Open RADIO or press F8, expand the library and choose a playlist or local song.
 
@@ -46,7 +46,7 @@ dotnet run --project tools/Checks/Checks.csproj -c Release
 python tools/preview.py
 ```
 
-References default to `C:\SPT`; override the client build with `-p:SPTPath=...`. The preview is localhost:8766. `/dev.html` has explicit controls for simulated raid transitions. YouTube in the preview uses the same C# backend via the checks runner. Browser-selected local files last only for that preview session.
+The client build takes WebOverlay from `C:\SPT50`; point it elsewhere with `-p:SPTPath=...`. The preview is localhost:8766. `/dev.html` has explicit controls for simulated raid transitions. YouTube in the preview uses the same C# backend via the checks runner. Browser-selected local files last only for that preview session.
 
 ## Português
 
