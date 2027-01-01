@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Fixed the radio sometimes staying off in the hideout as if you were in a raid.
+
 ## 1.1.0
 
 - Now works on 5.0. On 4.1, keep using 1.0.16.

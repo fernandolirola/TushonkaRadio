@@ -32,6 +32,9 @@ Check(PlaybackGate.Context(true,false,"Inventory","Hideout")=="hideout","hideout
 Check(PlaybackGate.Context(true,false,"Traders","MainMenu")=="menu","menu subpages keep context");
 foreach(var screen in new[]{"BattleUI","TimeHasCome","FinalCountdown","MatchMakerAccept","ExitStatus","HealthTreatment"})Check(PlaybackGate.Context(true,false,screen,"MainMenu")=="blocked",screen+" pauses playback");
 Check(PlaybackGate.Context(true,true,"Inventory","MainMenu")=="blocked","raid world overrides menu-like screens");
+Check(PlaybackGate.Context(true,true,"Hideout","")=="hideout","hideout screen overrides a world mistaken for a raid");
+Check(PlaybackGate.Context(true,true,"Inventory","Hideout")=="hideout","hideout inventory overrides a world mistaken for a raid");
+Check(PlaybackGate.Context(true,true,"BattleUI","Hideout")=="blocked","battle screen stays paused");
 Check(PlaybackGate.Context(false,false,"MainMenu","")=="blocked","disabled plugin pauses playback");
 Check(PlaybackGate.Context(true,false,"Login","")=="blocked","login does not play");
 Check(PlaybackGate.Context(true,false,"NewUnknownScreen","MainMenu")=="blocked","unknown screen defaults to paused");

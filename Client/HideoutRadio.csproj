@@ -6,7 +6,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>zezinho.HideoutRadio</AssemblyName>
     <RootNamespace>HideoutRadio</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <DebugType>none</DebugType>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <!-- the tag reader and the YouTube library are not part of the game, so they ship with the mod -->

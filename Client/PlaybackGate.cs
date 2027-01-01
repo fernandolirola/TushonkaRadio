@@ -4,7 +4,9 @@ internal static class PlaybackGate
 {
     public static string Context(bool enabled, bool raidWorld, string screen, string root)
     {
-        if (!enabled || raidWorld) return "blocked";
+        // The hideout screens never open in a raid, while the world can look like a raid's depending on other mods
+        bool inHideout = root == "Hideout" || screen is "Hideout" or "HideoutAreaItemsTransfer" or "HideoutAreaMannequinEquipment" or "HideoutCircleOfCultists";
+        if (!enabled || raidWorld && !inHideout) return "blocked";
         switch (screen)
         {
             case "BattleUI": case "TimeHasCome": case "FinalCountdown":

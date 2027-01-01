@@ -24,7 +24,7 @@ using WebOverlay;
 
 namespace HideoutRadio;
 
-[BepInPlugin(Id, "Tushonka Radio", "1.1.0")]
+[BepInPlugin(Id, "Tushonka Radio", "1.1.1")]
 [BepInDependency("com.sptushonka.core")]
 [BepInDependency("com.anvil.weboverlay", ">=1.16.0")]
 public sealed class Plugin : BasePlugin
@@ -38,7 +38,7 @@ public sealed class Plugin : BasePlugin
         AddComponent<Ticker>();
         try { new TaskBarPatch().Enable(); }
         catch (Exception ex) { Log.LogWarning("Radio menu button not available: " + ex.Message); }
-        Log.LogInfo("Tushonka Radio 1.1.0 ready. Open with F8 or the native RADIO menu button.");
+        Log.LogInfo("Tushonka Radio 1.1.1 ready. Open with F8 or the native RADIO menu button.");
     }
 
     public override bool Unload()
@@ -140,7 +140,7 @@ internal sealed class Radio
             _nextState = Time.unscaledTime + .2f;
             TrackMusic();
             var current = EftScreenManager._instance?.CurrentBaseScreenController;
-            bool raid = Singleton<GameWorld>.Instantiated && Singleton<GameWorld>.Instance is not HideoutGameWorld;
+            bool raid = Singleton<GameWorld>.Instantiated && Singleton<GameWorld>.Instance is { } world && world.TryCast<HideoutGameWorld>() is null;
             string next = PlaybackGate.Context(_enabled.Value, raid, current?.ScreenType.ToString() ?? "", current?.RootScreen?.ScreenType.ToString() ?? "");
             _buttons.RemoveAll(button => !button.Alive);
             foreach (var button in _buttons) button.Sync(_button.Value && next != "blocked", _overlay?.IsVisible == true, _portuguese.Value);
