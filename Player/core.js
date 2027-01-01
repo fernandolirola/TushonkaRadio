@@ -1,6 +1,7 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.RadioCore=factory();})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
-const preset={id:'starter',name:'100 Best FIFA Songs',url:'https://www.youtube.com/watch?v=EfqsJm6BKng&list=PLhFqlbCKo3yp2UL7pHPJ4DAJOCUxHyT8V&index=1'};
+// the playlist shipped up to 1.0.16, gone from YouTube since
+const removedList='PLhFqlbCKo3yp2UL7pHPJ4DAJOCUxHyT8V';
 function parseYouTube(value){
  let u;try{u=new URL(String(value).trim());}catch{throw new Error('invalidLink');}
  if(u.protocol!=='https:'||u.username||u.password||u.port)throw new Error('invalidLink');
@@ -17,10 +18,10 @@ function parseYouTube(value){
 }
 function safeTrack(track){return !!track&&typeof track.name==='string'&&typeof track.url==='string'&&/^Music\/[^/]+$/.test(track.url)&&!/[\\?#]/.test(track.url)&&!/%2f|%5c/i.test(track.url)&&!['.','..'].includes(decodeSafe(track.url.slice(6)));}
 function decodeSafe(x){try{return decodeURIComponent(x);}catch{return '..';}}
-function defaults(){return {version:1,language:'en',volume:35,shuffle:false,repeat:true,lastPlayedPlaylist:'',playlists:[{...preset}],contexts:{menu:{source:'youtube',playlist:'starter',track:''},hideout:{source:'youtube',playlist:'starter',track:''}}};}
+function defaults(){return {version:1,language:'en',volume:35,shuffle:false,repeat:true,lastPlayedPlaylist:'',playlists:[],contexts:{menu:{source:'youtube',playlist:'',track:''},hideout:{source:'youtube',playlist:'',track:''}}};}
 function restore(text){let s;try{s=JSON.parse(text);}catch{return defaults();}if(!s||typeof s!=='object')return defaults();const d=defaults();
  d.language=s.language==='pt'?'pt':'en';d.volume=Number.isFinite(s.volume)?Math.max(0,Math.min(100,s.volume)):35;d.shuffle=s.shuffle===true;d.repeat=s.repeat!==false;
- if(Array.isArray(s.playlists)){d.playlists=s.playlists.slice(0,50).filter(x=>{try{return x&&/^[A-Za-z0-9_-]{1,64}$/.test(x.id)&&typeof x.name==='string'&&typeof x.url==='string'&&!!parseYouTube(x.url);}catch{return false;}}).map(x=>({id:x.id,name:x.name.slice(0,80),autoName:x.autoName===true,url:x.url.slice(0,512)}));}
+ if(Array.isArray(s.playlists)){d.playlists=s.playlists.slice(0,50).filter(x=>{try{return x&&/^[A-Za-z0-9_-]{1,64}$/.test(x.id)&&typeof x.name==='string'&&typeof x.url==='string'&&!(x.id==='starter'&&parseYouTube(x.url).list===removedList)&&!!parseYouTube(x.url);}catch{return false;}}).map(x=>({id:x.id,name:x.name.slice(0,80),autoName:x.autoName===true,url:x.url.slice(0,512)}));}
  d.lastPlayedPlaylist=d.playlists.some(p=>p.id===s.lastPlayedPlaylist)?s.lastPlayedPlaylist:'';
  for(const mode of ['menu','hideout']){const c=s.contexts&&s.contexts[mode];if(c){d.contexts[mode]={source:c.source==='local'?'local':'youtube',playlist:d.playlists.some(p=>p.id===c.playlist)?c.playlist:d.playlists[0]?.id||'',track:typeof c.track==='string'&&safeTrack({name:'',url:c.track})?c.track:''};}}
  return d;
@@ -36,7 +37,7 @@ class Intent{
  userPlay(){this.desired=this.canPlay();return this.desired;}
  userPause(){this.desired=false;}
 }
-return {preset,parseYouTube,safeTrack,defaults,restore,nextIndex,Intent};
+return {parseYouTube,safeTrack,defaults,restore,nextIndex,Intent};
 });
 
 

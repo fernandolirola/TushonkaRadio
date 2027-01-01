@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Now works on 5.0. On 4.1, keep using 1.0.16.
+- Needs Anvil WebOverlay 1.16.0 or newer.
+- Removed the built-in playlist, which is no longer on YouTube. Add your own link to start.
+
 ## 1.0.16
 
 - Music continues at the same position when switching between the main menu and hideout.

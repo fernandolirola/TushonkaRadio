@@ -6,7 +6,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>zezinho.HideoutRadio</AssemblyName>
     <RootNamespace>HideoutRadio</RootNamespace>
-    <Version>1.0.16</Version>
+    <Version>1.1.0</Version>
     <DebugType>none</DebugType>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <!-- the tag reader and the YouTube library are not part of the game, so they ship with the mod -->
@@ -21,5 +21,11 @@
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
     <PackageReference Include="YoutubeExplode" Version="6.6.3" />
     <Reference Include="Anvil-WebOverlay" HintPath="$(WebOverlay)" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- WebOverlay 1.16 marks its API as Windows only -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>windows</_Parameter1>
+    </AssemblyAttribute>
   </ItemGroup>
 </Project>

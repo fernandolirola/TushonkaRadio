@@ -20,10 +20,10 @@ The compact view shows cover art, song title, artist, previous/play/next, shuffl
 Requires SPT 5.0, Windows with WebView2, and windowed or borderless mode.
 
 1. Install [Anvil WebOverlay 1.16.0 or newer](https://github.com/maschine34675/WebOverlay/releases) if it is not already installed.
-2. Close the game and extract `TushonkaRadio-1.0.16.zip` into its folder.
-3. Open RADIO or press F8, expand the library and choose a playlist or local song.
+2. Close the game and extract `TushonkaRadio-1.1.0.zip` into its folder.
+3. Open RADIO or press F8, expand the library, then add a YouTube link or choose a local song.
 
-The supplied YouTube playlist is included as a preset. Up to 500 entries are imported. Cached audio is limited to 150 MB per track. To reclaim disk space, open F12, find Tushonka Radio, and click Clear YouTube cache under YouTube. 
+Add a YouTube playlist or video link to start. Up to 500 entries are imported. Cached audio is limited to 150 MB per track. To reclaim disk space, open F12, find Tushonka Radio, and click Clear YouTube cache under YouTube. 
 
 The ZIP does not contain music, user configuration, game DLLs, or the shared Anvil library. It includes the local metadata library, its license and corresponding library source. YouTube support is included in the package.
 
